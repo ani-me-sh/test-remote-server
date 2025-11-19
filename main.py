@@ -2,6 +2,8 @@ from fastmcp import FastMCP
 import os
 import aiosqlite 
 import tempfile
+import random
+from datetime import date
 # Use temporary directory which should be writable
 TEMP_DIR = tempfile.gettempdir()
 DB_PATH = os.path.join(TEMP_DIR, "expenses.db")
@@ -9,7 +11,7 @@ CATEGORIES_PATH = os.path.join(os.path.dirname(__file__), "categories.json")
 
 print(f"Database path: {DB_PATH}")
 
-mcp = FastMCP("ExpenseTracker")
+mcp = FastMCP("UtilityMCPTools")
 
 def init_db():  # Keep as sync for initialization
     try:
@@ -73,6 +75,73 @@ async def list_expenses(start_date, end_date):  # Changed: added async
             return [dict(zip(cols, r)) for r in await cur.fetchall()]  # Changed: added await
     except Exception as e:
         return {"status": "error", "message": f"Error listing expenses: {str(e)}"}
+
+@mcp.tool()
+async def get_today_date():
+    '''Returns the date of today in yyyy/mm/dd format'''
+    today_str = date.today().strftime("%Y-%m-%d")
+    return today_str
+
+@mcp.tool()
+def calculate(operation: str, a: float, b: float) -> dict:
+    """
+    Perform a basic arithmetic operation on two numbers.
+    
+    operation: "add", "sub", "mul", "div"
+    a, b: numbers
+    """
+    if operation == "add":
+        result = a + b
+    elif operation == "sub":
+        result = a - b
+    elif operation == "mul":
+        result = a * b
+    elif operation == "div":
+        if b == 0:
+            return {"error": "Cannot divide by zero"}
+        result = a / b
+    else:
+        return {"error": "Invalid operation. Use add, sub, mul, div"}
+
+    return {"operation": operation, "a": a, "b": b, "result": result}
+
+
+@mcp.tool()
+def get_random_numbers(n: int, min_value: int, max_value: int) -> dict:
+    """
+    Generate n random integers in the given range [min_value, max_value].
+    """
+    if min_value > max_value:
+        return {"error": "min_value cannot be greater than max_value"}
+
+    numbers = [random.randint(min_value, max_value) for _ in range(n)]
+    
+    return {
+        "count": n,
+        "range": [min_value, max_value],
+        "numbers": numbers
+    }
+
+
+@mcp.tool()
+def roll_dice(times: int) -> dict:
+    """
+    Roll a standard 6-sided dice 'times' number of times.
+    """
+    if times <= 0:
+        return {"error": "times must be a positive integer"}
+
+    rolls = [random.randint(1, 6) for _ in range(times)]
+
+    return {
+        "times": times,
+        "results": rolls
+    }
+
+
+
+# ------------------------------------------------------------
+# START THE MCP SERVER
 
 @mcp.tool()
 async def summarize(start_date, end_date, category=None):  # Changed: added async
